@@ -19,7 +19,8 @@
             <a class="{{ 'active' if request.endpoint == 'dashboard' }}" href="{{ url_for('dashboard') }}"><i>⌂</i><span>Visão geral</span></a>
             <a class="{{ 'active' if request.endpoint == 'books' }}" href="{{ url_for('books') }}"><i>▤</i><span>Acervo</span></a>
             <a class="{{ 'active' if request.endpoint == 'scan' }}" href="{{ url_for('scan') }}"><i>▦</i><span>Escanear livro</span></a>
-            <a class="{{ 'active' if request.endpoint in ['loans', 'return_loan'] }}" href="{{ url_for('loans') }}"><i>↗</i><span>Empréstimos</span></a>
+            <a class="{{ 'active' if request.endpoint in ['clients', 'client_detail'] }}" href="{{ url_for('clients') }}"><i>◎</i><span>Clientes</span></a>
+            <a class="{{ 'active' if request.endpoint in ['loans', 'new_loan', 'return_loan'] }}" href="{{ url_for('loans') }}"><i>↗</i><span>Locações</span></a>
             <a class="{{ 'active' if request.endpoint == 'niches' }}" href="{{ url_for('niches') }}"><i>⌗</i><span>Nichos</span></a>
         </nav>
         <div class="profile"><span>BC</span><div><strong>Bibliotecária</strong><small>Administração</small></div></div>

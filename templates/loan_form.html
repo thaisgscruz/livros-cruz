@@ -1,0 +1,41 @@
+{% extends 'base.html' %}
+{% block title %}Nova locação · Livros Cruz{% endblock %}
+{% block content %}
+<header class="page-header"><div><p class="eyebrow">ATENDIMENTO</p><h1>Nova locação</h1><p>Selecione o livro e localize o cliente por nome ou celular.</p></div></header>
+
+<form method="post" class="loan-layout" id="loan-form">
+    <section class="card loan-step">
+        <span class="step-number">1</span><p class="eyebrow">LIVRO</p><h2>O que será alugado?</h2>
+        <label class="field-label">Livro disponível *
+            <select name="book_id" required>
+                <option value="">Selecione um título</option>
+                {% for book in available_books %}<option value="{{ book.id }}" {{ 'selected' if book.id == selected_book_id }}>{{ book.title }} — {{ book.author }} ({{ book.quantity_available }} {{ 'disponível' if book.quantity_available == 1 else 'disponíveis' }})</option>{% endfor %}
+            </select>
+        </label>
+        <label class="field-label compact-field">Prazo da locação
+            <select name="loan_days"><option value="7">7 dias</option><option value="14" selected>14 dias</option><option value="21">21 dias</option><option value="30">30 dias</option></select>
+        </label>
+    </section>
+
+    <section class="card loan-step">
+        <span class="step-number">2</span><p class="eyebrow">CLIENTE</p><h2>Quem levará o livro?</h2>
+        <input type="hidden" name="client_id" id="client-id" value="{{ selected_client.id if selected_client else '' }}">
+        <label class="field-label">Consultar cliente
+            <div class="client-search"><span>⌕</span><input id="client-query" autocomplete="off" placeholder="Digite o nome ou o celular"></div>
+        </label>
+        <div id="client-results" class="client-results"></div>
+        <div id="selected-client" class="selected-client" {{ '' if selected_client else 'hidden' }}>
+            <span class="client-avatar" id="selected-client-avatar">{{ selected_client.name[:1]|upper if selected_client else '' }}</span>
+            <div><strong id="selected-client-name">{{ selected_client.name if selected_client else '' }}</strong><small id="selected-client-phone">{{ selected_client.phone if selected_client else '' }}</small></div>
+            <button type="button" class="clear-client" id="clear-client">Trocar</button>
+        </div>
+        <button type="button" class="button ghost new-client-toggle" id="new-client-toggle">+ Cadastrar novo cliente</button>
+        <div class="new-client-fields" id="new-client-fields" hidden>
+            <div class="form-grid"><label>Nome completo * <input name="new_client_name" id="new-client-name"></label><label>Celular com DDD * <input name="new_client_phone" inputmode="tel" data-phone placeholder="(31) 99999-9999"></label></div>
+            <p>Antes de criar, pesquise pelo nome ou celular para evitar cadastro duplicado.</p>
+        </div>
+    </section>
+
+    <section class="loan-submit"><a class="button ghost" href="{{ url_for('loans') }}">Cancelar</a><button class="button primary">Confirmar locação</button></section>
+</form>
+{% endblock %}

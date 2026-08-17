@@ -7,6 +7,15 @@ CREATE TABLE IF NOT EXISTS niches (
     created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 
+CREATE TABLE IF NOT EXISTS clients (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name TEXT NOT NULL,
+    phone TEXT NOT NULL,
+    phone_normalized TEXT UNIQUE,
+    notes TEXT DEFAULT '',
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
 CREATE TABLE IF NOT EXISTS books (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     isbn TEXT UNIQUE,
@@ -25,6 +34,7 @@ CREATE TABLE IF NOT EXISTS books (
 CREATE TABLE IF NOT EXISTS loans (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     book_id INTEGER NOT NULL,
+    client_id INTEGER,
     borrower_name TEXT NOT NULL,
     borrower_contact TEXT DEFAULT '',
     borrowed_at TEXT NOT NULL,
@@ -32,9 +42,12 @@ CREATE TABLE IF NOT EXISTS loans (
     returned_at TEXT,
     status TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active', 'returned')),
     created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    FOREIGN KEY (book_id) REFERENCES books(id) ON DELETE RESTRICT
+    FOREIGN KEY (book_id) REFERENCES books(id) ON DELETE RESTRICT,
+    FOREIGN KEY (client_id) REFERENCES clients(id) ON DELETE RESTRICT
 );
 
 CREATE INDEX IF NOT EXISTS idx_books_title ON books(title);
 CREATE INDEX IF NOT EXISTS idx_books_isbn ON books(isbn);
 CREATE INDEX IF NOT EXISTS idx_loans_status_due ON loans(status, due_date);
+CREATE INDEX IF NOT EXISTS idx_clients_name ON clients(name);
+CREATE INDEX IF NOT EXISTS idx_clients_phone ON clients(phone_normalized);

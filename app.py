@@ -58,10 +58,42 @@ def init_db() -> None:
     db = db_connection()
     schema = (BASE_DIR / "schema.sql").read_text(encoding="utf-8")
     db.executescript(schema)
+    migrate_db(db)
     count = db.execute("SELECT COUNT(*) AS total FROM niches").fetchone()["total"]
     if count == 0:
         seed_db(db)
     db.commit()
+
+
+def migrate_db(db: sqlite3.Connection) -> None:
+    """Atualiza bancos criados por versões anteriores sem apagar dados."""
+    loan_columns = {row["name"] for row in db.execute("PRAGMA table_info(loans)")}
+    if "client_id" not in loan_columns:
+        db.execute("ALTER TABLE loans ADD COLUMN client_id INTEGER REFERENCES clients(id)")
+    db.execute("CREATE INDEX IF NOT EXISTS idx_loans_client ON loans(client_id)")
+
+    legacy_loans = db.execute(
+        """SELECT id, borrower_name, borrower_contact FROM loans
+        WHERE client_id IS NULL AND TRIM(borrower_name) <> '' ORDER BY id"""
+    ).fetchall()
+    for loan in legacy_loans:
+        name = loan["borrower_name"].strip()
+        phone = (loan["borrower_contact"] or "").strip()
+        normalized = normalize_phone(phone)
+        client = None
+        if normalized:
+            client = db.execute("SELECT id FROM clients WHERE phone_normalized = ?", (normalized,)).fetchone()
+        if not client:
+            client = db.execute("SELECT id FROM clients WHERE LOWER(name) = LOWER(?) LIMIT 1", (name,)).fetchone()
+        if not client:
+            cursor = db.execute(
+                "INSERT INTO clients (name, phone, phone_normalized) VALUES (?, ?, ?)",
+                (name, phone or "Não informado", normalized or None),
+            )
+            client_id = cursor.lastrowid
+        else:
+            client_id = client["id"]
+        db.execute("UPDATE loans SET client_id = ? WHERE id = ?", (client_id, loan["id"]))
 
 
 def seed_db(db: sqlite3.Connection) -> None:
@@ -87,25 +119,46 @@ def seed_db(db: sqlite3.Connection) -> None:
         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)""",
         books,
     )
+    clients = [
+        ("Ana Souza", "(11) 99911-2201", "11999112201"),
+        ("Paulo Lima", "(11) 99822-3302", "11998223302"),
+        ("Beatriz Reis", "(11) 99733-4403", "11997334403"),
+        ("Carlos Nunes", "(21) 99644-5504", "21996445504"),
+        ("Lúcia Prado", "(21) 99555-6605", "21995556605"),
+        ("Rafael Alves", "(21) 99466-7706", "21994667706"),
+    ]
+    db.executemany("INSERT INTO clients (name, phone, phone_normalized) VALUES (?, ?, ?)", clients)
+    client_ids = {row["name"]: row["id"] for row in db.execute("SELECT id, name FROM clients")}
     ids = {row["isbn"]: row["id"] for row in db.execute("SELECT id, isbn FROM books")}
     sample_loans = [
-        (ids["9788532508126"], "Ana Souza", "ana@email.com", 6),
-        (ids["9788532508126"], "Paulo Lima", "(11) 99999-1234", 9),
-        (ids["9788532508126"], "Beatriz Reis", "beatriz@email.com", 12),
-        (ids["9786580309313"], "Carlos Nunes", "", 4),
-        (ids["9788534705004"], "Lúcia Prado", "lucia@email.com", 8),
-        (ids["9788535933395"], "Rafael Alves", "(21) 98888-2255", 14),
+        (ids["9788532508126"], "Ana Souza", "(11) 99911-2201", 6),
+        (ids["9788532508126"], "Paulo Lima", "(11) 99822-3302", 9),
+        (ids["9788532508126"], "Beatriz Reis", "(11) 99733-4403", 12),
+        (ids["9786580309313"], "Carlos Nunes", "(21) 99644-5504", 4),
+        (ids["9788534705004"], "Lúcia Prado", "(21) 99555-6605", 8),
+        (ids["9788535933395"], "Rafael Alves", "(21) 99466-7706", 14),
     ]
     db.executemany(
-        """INSERT INTO loans (book_id, borrower_name, borrower_contact, borrowed_at, due_date, status)
-        VALUES (?, ?, ?, ?, ?, 'active')""",
-        [(book_id, name, contact, date.today().isoformat(), (date.today() + timedelta(days=days)).isoformat())
+        """INSERT INTO loans (book_id, client_id, borrower_name, borrower_contact, borrowed_at, due_date, status)
+        VALUES (?, ?, ?, ?, ?, ?, 'active')""",
+        [(book_id, client_ids[name], name, contact, date.today().isoformat(), (date.today() + timedelta(days=days)).isoformat())
          for book_id, name, contact, days in sample_loans],
     )
 
 
 def normalize_isbn(value: str) -> str:
     return re.sub(r"[^0-9Xx]", "", value or "").upper()
+
+
+def normalize_phone(value: str) -> str:
+    digits = re.sub(r"\D", "", value or "")
+    if digits.startswith("55") and len(digits) in (12, 13):
+        digits = digits[2:]
+    return digits
+
+
+def valid_phone(value: str) -> bool:
+    return len(normalize_phone(value)) in (10, 11)
 
 
 def valid_isbn(value: str) -> bool:
@@ -301,17 +354,156 @@ def register_routes(app: Flask) -> None:
         result["niche_code"] = niche["code"] if niche else "A definir"
         return jsonify({"ok": True, "book": result})
 
-    @app.route("/loans", methods=["GET", "POST"])
-    def loans():
+    @app.get("/api/books/<int:book_id>/availability")
+    def api_book_availability(book_id: int):
+        db = db_connection()
+        book = db.execute("SELECT * FROM books WHERE id = ?", (book_id,)).fetchone()
+        if not book:
+            return jsonify({"ok": False, "message": "Livro não encontrado."}), 404
+        active_loans = db.execute(
+            """SELECT l.borrowed_at, l.due_date, COALESCE(c.name, l.borrower_name) AS client_name
+            FROM loans l LEFT JOIN clients c ON c.id = l.client_id
+            WHERE l.book_id = ? AND l.status = 'active' ORDER BY l.due_date""",
+            (book_id,),
+        ).fetchall()
+        info = availability_for(book, db)
+        return jsonify({
+            "ok": True,
+            "book": {"id": book["id"], "title": book["title"], "author": book["author"]},
+            "quantity_total": book["quantity_total"],
+            "quantity_available": book["quantity_available"],
+            "availability": {
+                "available": info["available"], "label": info["label"],
+                "date": info["date"].isoformat() if info["date"] else None,
+            },
+            "today": date.today().isoformat(),
+            "loans": [dict(row) for row in active_loans],
+        })
+
+    @app.route("/clients", methods=["GET", "POST"])
+    def clients():
         db = db_connection()
         if request.method == "POST":
-            book_id = request.form.get("book_id", type=int)
-            name = request.form.get("borrower_name", "").strip()
-            contact = request.form.get("borrower_contact", "").strip()
+            name = request.form.get("name", "").strip()
+            phone = request.form.get("phone", "").strip()
+            notes = request.form.get("notes", "").strip()
+            if not name or not valid_phone(phone):
+                flash("Informe o nome e um celular válido com DDD.", "error")
+                return redirect(url_for("clients"))
+            normalized = normalize_phone(phone)
+            existing = db.execute("SELECT id, name FROM clients WHERE phone_normalized = ?", (normalized,)).fetchone()
+            if existing:
+                flash(f"Este celular já pertence a {existing['name']}.", "error")
+                return redirect(url_for("client_detail", client_id=existing["id"]))
+            cursor = db.execute(
+                "INSERT INTO clients (name, phone, phone_normalized, notes) VALUES (?, ?, ?, ?)",
+                (name, phone, normalized, notes),
+            )
+            db.commit()
+            flash("Cliente cadastrado com sucesso.", "success")
+            return redirect(url_for("client_detail", client_id=cursor.lastrowid))
+
+        query = request.args.get("q", "").strip()
+        params: list[str] = []
+        where = ""
+        if query:
+            digits = normalize_phone(query)
+            where = "WHERE c.name LIKE ? OR c.phone LIKE ?"
+            term = f"%{query}%"
+            params = [term, f"%{digits}%" if digits else term]
+        rows = db.execute(
+            f"""SELECT c.*,
+            SUM(CASE WHEN l.status = 'active' THEN 1 ELSE 0 END) AS active_loans,
+            COUNT(l.id) AS total_loans
+            FROM clients c LEFT JOIN loans l ON l.client_id = c.id
+            {where} GROUP BY c.id ORDER BY c.name COLLATE NOCASE""",
+            params,
+        ).fetchall()
+        return render_template("clients.html", clients=rows, query=query)
+
+    @app.get("/clients/<int:client_id>")
+    def client_detail(client_id: int):
+        db = db_connection()
+        client = db.execute("SELECT * FROM clients WHERE id = ?", (client_id,)).fetchone()
+        if not client:
+            flash("Cliente não encontrado.", "error")
+            return redirect(url_for("clients"))
+        active = db.execute(
+            """SELECT l.*, b.title, b.author, n.code AS niche_code FROM loans l
+            JOIN books b ON b.id = l.book_id LEFT JOIN niches n ON n.id = b.niche_id
+            WHERE l.client_id = ? AND l.status = 'active' ORDER BY l.due_date""",
+            (client_id,),
+        ).fetchall()
+        history = db.execute(
+            """SELECT l.*, b.title, b.author FROM loans l JOIN books b ON b.id = l.book_id
+            WHERE l.client_id = ? AND l.status = 'returned' ORDER BY l.returned_at DESC, l.id DESC""",
+            (client_id,),
+        ).fetchall()
+        return render_template("client_detail.html", client=client, active=active, history=history)
+
+    @app.get("/api/clients")
+    def api_clients():
+        db = db_connection()
+        query = request.args.get("q", "").strip()
+        if len(query) < 2:
+            return jsonify({"ok": True, "clients": []})
+        digits = normalize_phone(query)
+        term = f"%{query}%"
+        rows = db.execute(
+            """SELECT c.id, c.name, c.phone,
+            SUM(CASE WHEN l.status = 'active' THEN 1 ELSE 0 END) AS active_loans
+            FROM clients c LEFT JOIN loans l ON l.client_id = c.id
+            WHERE c.name LIKE ? OR c.phone_normalized LIKE ?
+            GROUP BY c.id ORDER BY c.name COLLATE NOCASE LIMIT 8""",
+            (term, f"%{digits}%" if digits else term),
+        ).fetchall()
+        return jsonify({"ok": True, "clients": [dict(row) for row in rows]})
+
+    @app.get("/loans")
+    def loans():
+        db = db_connection()
+        active = db.execute(
+            """SELECT l.*, b.title, b.author, n.code AS niche_code,
+            COALESCE(c.name, l.borrower_name) AS client_name,
+            COALESCE(c.phone, l.borrower_contact) AS client_phone
+            FROM loans l JOIN books b ON b.id = l.book_id
+            LEFT JOIN niches n ON n.id = b.niche_id LEFT JOIN clients c ON c.id = l.client_id
+            WHERE l.status = 'active' ORDER BY l.due_date"""
+        ).fetchall()
+        history = db.execute(
+            """SELECT l.*, b.title, COALESCE(c.name, l.borrower_name) AS client_name
+            FROM loans l JOIN books b ON b.id = l.book_id LEFT JOIN clients c ON c.id = l.client_id
+            WHERE l.status = 'returned' ORDER BY l.returned_at DESC LIMIT 20"""
+        ).fetchall()
+        return render_template("loans.html", active=active, history=history)
+
+    @app.route("/loans/new", methods=["GET", "POST"])
+    def new_loan():
+        db = db_connection()
+        selected_book_id = request.values.get("book_id", type=int)
+        selected_client_id = request.values.get("client_id", type=int)
+        if request.method == "POST":
+            book = db.execute("SELECT * FROM books WHERE id = ?", (selected_book_id,)).fetchone()
             days = max(1, min(90, request.form.get("loan_days", default=app.config["LOAN_DAYS"], type=int)))
-            book = db.execute("SELECT * FROM books WHERE id = ?", (book_id,)).fetchone()
-            if not book or not name:
-                flash("Selecione o livro e informe o nome do leitor.", "error")
+            client = db.execute("SELECT * FROM clients WHERE id = ?", (selected_client_id,)).fetchone() if selected_client_id else None
+
+            if not client:
+                new_name = request.form.get("new_client_name", "").strip()
+                new_phone = request.form.get("new_client_phone", "").strip()
+                if not new_name or not valid_phone(new_phone):
+                    flash("Selecione um cliente existente ou informe nome e celular válidos.", "error")
+                    return redirect(url_for("new_loan", book_id=selected_book_id or ""))
+                normalized = normalize_phone(new_phone)
+                client = db.execute("SELECT * FROM clients WHERE phone_normalized = ?", (normalized,)).fetchone()
+                if not client:
+                    cursor = db.execute(
+                        "INSERT INTO clients (name, phone, phone_normalized) VALUES (?, ?, ?)",
+                        (new_name, new_phone, normalized),
+                    )
+                    client = db.execute("SELECT * FROM clients WHERE id = ?", (cursor.lastrowid,)).fetchone()
+
+            if not book:
+                flash("Selecione um livro.", "error")
             elif book["quantity_available"] <= 0:
                 info = availability_for(book, db)
                 flash(f"Livro indisponível. {info['label']}.", "error")
@@ -319,27 +511,24 @@ def register_routes(app: Flask) -> None:
                 borrowed_at = date.today()
                 due_date = borrowed_at + timedelta(days=days)
                 db.execute(
-                    """INSERT INTO loans (book_id, borrower_name, borrower_contact, borrowed_at, due_date, status)
-                    VALUES (?, ?, ?, ?, ?, 'active')""",
-                    (book_id, name, contact, borrowed_at.isoformat(), due_date.isoformat()),
+                    """INSERT INTO loans
+                    (book_id, client_id, borrower_name, borrower_contact, borrowed_at, due_date, status)
+                    VALUES (?, ?, ?, ?, ?, ?, 'active')""",
+                    (book["id"], client["id"], client["name"], client["phone"], borrowed_at.isoformat(), due_date.isoformat()),
                 )
-                db.execute("UPDATE books SET quantity_available = quantity_available - 1 WHERE id = ?", (book_id,))
+                db.execute("UPDATE books SET quantity_available = quantity_available - 1 WHERE id = ?", (book["id"],))
                 db.commit()
-                flash(f"Empréstimo registrado. Devolução prevista para {due_date.strftime('%d/%m/%Y')}.", "success")
-            return redirect(url_for("loans"))
-        active = db.execute(
-            """SELECT l.*, b.title, b.author, n.code AS niche_code FROM loans l
-            JOIN books b ON b.id = l.book_id LEFT JOIN niches n ON n.id = b.niche_id
-            WHERE l.status = 'active' ORDER BY l.due_date"""
-        ).fetchall()
-        history = db.execute(
-            """SELECT l.*, b.title FROM loans l JOIN books b ON b.id = l.book_id
-            WHERE l.status = 'returned' ORDER BY l.returned_at DESC LIMIT 20"""
-        ).fetchall()
+                flash(f"Locação registrada. Devolução prevista para {due_date.strftime('%d/%m/%Y')}.", "success")
+                return redirect(url_for("client_detail", client_id=client["id"]))
+
         available_books = db.execute(
             "SELECT id, title, author, quantity_available FROM books WHERE quantity_available > 0 ORDER BY title"
         ).fetchall()
-        return render_template("loans.html", active=active, history=history, available_books=available_books)
+        selected_client = db.execute("SELECT * FROM clients WHERE id = ?", (selected_client_id,)).fetchone() if selected_client_id else None
+        return render_template(
+            "loan_form.html", available_books=available_books,
+            selected_book_id=selected_book_id, selected_client=selected_client,
+        )
 
     @app.post("/loans/<int:loan_id>/return")
     def return_loan(loan_id: int):
@@ -352,6 +541,8 @@ def register_routes(app: Flask) -> None:
             db.execute("UPDATE books SET quantity_available = quantity_available + 1 WHERE id = ?", (loan["book_id"],))
             db.commit()
             flash("Devolução registrada e exemplar liberado.", "success")
+        if loan and loan["client_id"]:
+            return redirect(url_for("client_detail", client_id=loan["client_id"]))
         return redirect(url_for("loans"))
 
     @app.route("/niches", methods=["GET", "POST"])

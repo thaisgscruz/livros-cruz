@@ -1,0 +1,26 @@
+{% extends 'base.html' %}
+{% block title %}{{ client.name }} · Livros Cruz{% endblock %}
+{% block content %}
+<header class="page-header client-header">
+    <div class="client-title"><span class="client-avatar large">{{ client.name[:1]|upper }}</span><div><p class="eyebrow">FICHA DO CLIENTE</p><h1>{{ client.name }}</h1><p>{{ client.phone }}{% if client.notes %} · {{ client.notes }}{% endif %}</p></div></div>
+    <a class="button primary" href="{{ url_for('new_loan', client_id=client.id) }}">+ Nova locação</a>
+</header>
+
+<section class="card table-card">
+    <div class="card-heading padded"><div><p class="eyebrow">COM O CLIENTE</p><h2>Livros alugados atualmente</h2></div><span class="count-pill">{{ active|length }} em aberto</span></div>
+    <div class="table-wrap"><table><thead><tr><th>Livro</th><th>Retirado em</th><th>Devolução prevista</th><th>Situação</th><th></th></tr></thead><tbody>
+    {% for loan in active %}
+        {% set overdue = loan.due_date < today.isoformat() %}
+        <tr><td><strong>{{ loan.title }}</strong><small class="block">{{ loan.author }} · {{ loan.niche_code or 'Sem nicho' }}</small></td><td>{{ loan.borrowed_at[8:10] }}/{{ loan.borrowed_at[5:7] }}/{{ loan.borrowed_at[0:4] }}</td><td><strong>{{ loan.due_date[8:10] }}/{{ loan.due_date[5:7] }}/{{ loan.due_date[0:4] }}</strong></td><td><span class="status {{ 'overdue' if overdue else 'waiting' }}">{{ 'Atrasado' if overdue else 'No prazo' }}</span></td><td><form method="post" action="{{ url_for('return_loan', loan_id=loan.id) }}" data-confirm="Confirmar a devolução deste livro?"><button class="button small ghost">Registrar devolução</button></form></td></tr>
+    {% else %}<tr><td colspan="5"><div class="empty">Este cliente não está com nenhum livro.</div></td></tr>{% endfor %}
+    </tbody></table></div>
+</section>
+
+<section class="card table-card spaced">
+    <div class="card-heading padded"><div><p class="eyebrow">HISTÓRICO COMPLETO</p><h2>Livros já alugados</h2></div><span class="count-pill">{{ history|length }} concluído{{ 's' if history|length != 1 }}</span></div>
+    <div class="table-wrap"><table><thead><tr><th>Livro</th><th>Retirado em</th><th>Devolução prevista</th><th>Devolvido em</th></tr></thead><tbody>
+    {% for loan in history %}<tr><td><strong>{{ loan.title }}</strong><small class="block">{{ loan.author }}</small></td><td>{{ loan.borrowed_at[8:10] }}/{{ loan.borrowed_at[5:7] }}/{{ loan.borrowed_at[0:4] }}</td><td>{{ loan.due_date[8:10] }}/{{ loan.due_date[5:7] }}/{{ loan.due_date[0:4] }}</td><td><span class="status available">{{ loan.returned_at[8:10] }}/{{ loan.returned_at[5:7] }}/{{ loan.returned_at[0:4] }}</span></td></tr>
+    {% else %}<tr><td colspan="4"><div class="empty">Nenhuma locação concluída até o momento.</div></td></tr>{% endfor %}
+    </tbody></table></div>
+</section>
+{% endblock %}

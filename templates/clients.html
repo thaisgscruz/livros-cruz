@@ -1,0 +1,41 @@
+{% extends 'base.html' %}
+{% block title %}Clientes · Livros Cruz{% endblock %}
+{% block content %}
+<header class="page-header">
+    <div><p class="eyebrow">RELACIONAMENTO COM LEITORES</p><h1>Clientes</h1><p>Consulte cadastros, livros atuais e todo o histórico de locações.</p></div>
+    <button class="button primary" type="button" data-dialog-open="client-dialog">+ Cadastrar cliente</button>
+</header>
+
+<section class="toolbar card">
+    <form method="get" class="filters">
+        <label class="search-field"><span>⌕</span><input name="q" value="{{ query }}" placeholder="Buscar por nome ou celular"></label>
+        <button class="button ghost" type="submit">Buscar</button>
+        {% if query %}<a class="clear-link" href="{{ url_for('clients') }}">Limpar</a>{% endif %}
+    </form>
+</section>
+
+<section class="client-grid">
+    {% for client in clients %}
+    <a class="client-card card" href="{{ url_for('client_detail', client_id=client.id) }}">
+        <div class="client-avatar">{{ client.name[:1]|upper }}</div>
+        <div class="client-main"><h2>{{ client.name }}</h2><p>{{ client.phone }}</p></div>
+        <div class="client-metrics"><span><strong>{{ client.active_loans or 0 }}</strong> em aberto</span><span><strong>{{ client.total_loans or 0 }}</strong> no histórico</span></div>
+        <span class="client-arrow">→</span>
+    </a>
+    {% else %}<div class="card empty client-empty">Nenhum cliente encontrado.</div>{% endfor %}
+</section>
+
+<dialog id="client-dialog">
+    <form method="post" class="dialog-form">
+        <button class="dialog-close" type="button" data-dialog-close aria-label="Fechar">×</button>
+        <p class="eyebrow">NOVO LEITOR</p><h2>Cadastrar cliente</h2>
+        <p class="form-intro">O celular será utilizado para localizar o cadastro e evitar duplicidade.</p>
+        <div class="form-grid">
+            <label class="wide">Nome completo * <input name="name" required autocomplete="name"></label>
+            <label class="wide">Celular com DDD * <input name="phone" required inputmode="tel" autocomplete="tel" placeholder="(31) 99999-9999" data-phone></label>
+            <label class="wide">Observações <textarea name="notes" rows="3" placeholder="Informações opcionais sobre o cliente"></textarea></label>
+        </div>
+        <div class="dialog-actions"><button type="button" class="button ghost" data-dialog-close>Cancelar</button><button class="button primary">Salvar cliente</button></div>
+    </form>
+</dialog>
+{% endblock %}

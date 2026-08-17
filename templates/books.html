@@ -3,7 +3,7 @@
 {% block content %}
 <header class="page-header">
     <div><p class="eyebrow">ORGANIZAÇÃO DO ESTOQUE</p><h1>Acervo</h1><p>Encontre, organize e acompanhe cada exemplar.</p></div>
-    <button class="button primary" type="button" data-dialog-open="book-dialog">+ Cadastrar livro</button>
+    <button class="button primary" type="button" data-dialog-open="book-dialog">+ Cadastrar manualmente</button>
 </header>
 
 <section class="toolbar card">
@@ -17,7 +17,7 @@
 
 <section class="card table-card">
     <div class="table-wrap"><table>
-        <thead><tr><th>Livro</th><th>Categoria</th><th>Nicho</th><th>Estoque</th><th>Disponibilidade</th><th aria-label="Ações"></th></tr></thead>
+        <thead><tr><th>Livro</th><th>Categoria</th><th>Nicho</th><th>Estoque</th><th>Disponibilidade</th><th aria-label="Ações">Ações</th></tr></thead>
         <tbody>
         {% for book in books %}
             <tr>
@@ -25,8 +25,8 @@
                 <td>{{ book.category }}</td>
                 <td><span class="code">{{ book.niche_code or 'A definir' }}</span></td>
                 <td><strong>{{ book.quantity_available }}</strong> de {{ book.quantity_total }}</td>
-                <td><span class="status {{ 'available' if book.availability.available else 'waiting' }}">{{ book.availability.label }}</span></td>
-                <td><button class="icon-button" type="button" title="Ajustar estoque" data-stock='{"id":{{ book.id }},"title":{{ book.title|tojson }},"total":{{ book.quantity_total }}}'>•••</button></td>
+                <td><button class="status status-button {{ 'available' if book.availability.available else 'waiting' }}" type="button" data-availability="{{ book.id }}" title="Abrir calendário de disponibilidade">{{ book.availability.label }} <span>▦</span></button></td>
+                <td><div class="row-actions">{% if book.quantity_available > 0 %}<a class="button small primary" href="{{ url_for('new_loan', book_id=book.id) }}">Locar</a>{% endif %}<button class="icon-button" type="button" title="Ajustar estoque" data-stock='{"id":{{ book.id }},"title":{{ book.title|tojson }},"total":{{ book.quantity_total }}}'>•••</button></div></td>
             </tr>
         {% else %}<tr><td colspan="6"><div class="empty">Nenhum livro encontrado com esses filtros.</div></td></tr>{% endfor %}
         </tbody>
@@ -36,7 +36,7 @@
 <dialog id="book-dialog">
     <form method="post" action="{{ url_for('add_book') }}" class="dialog-form">
         <button class="dialog-close" type="button" data-dialog-close aria-label="Fechar">×</button>
-        <p class="eyebrow">NOVO EXEMPLAR</p><h2>Cadastrar livro</h2><p class="form-intro">Você pode preencher manualmente ou usar a tela “Escanear livro”.</p>
+        <p class="eyebrow">NOVO EXEMPLAR</p><h2>Cadastro manual de livro</h2><p class="form-intro">Informe pelo menos o nome e o autor. O ISBN é opcional.</p>
         <div class="form-grid">
             <label>ISBN <input name="isbn" inputmode="numeric" placeholder="978..." maxlength="17"></label>
             <label>Ano <input name="published_year" type="number" min="1400" max="2100"></label>
@@ -51,4 +51,6 @@
 </dialog>
 
 <dialog id="stock-dialog"><form method="post" class="dialog-form" id="stock-form"><button class="dialog-close" type="button" data-dialog-close>×</button><p class="eyebrow">CONTROLE DE ESTOQUE</p><h2 id="stock-title">Ajustar exemplares</h2><label>Alteração <select name="delta"><option value="1">Adicionar 1 exemplar</option><option value="5">Adicionar 5 exemplares</option><option value="-1">Remover 1 exemplar</option></select></label><div class="dialog-actions"><button type="button" class="button ghost" data-dialog-close>Cancelar</button><button class="button primary">Atualizar estoque</button></div></form></dialog>
+
+<dialog id="availability-dialog" class="availability-dialog"><div class="dialog-form"><button class="dialog-close" type="button" data-dialog-close>×</button><p class="eyebrow">CALENDÁRIO DE DISPONIBILIDADE</p><h2 id="availability-title">Disponibilidade</h2><p class="form-intro" id="availability-summary"></p><div class="calendar-legend"><span><i class="available-dot"></i> Disponível</span><span><i class="occupied-dot"></i> Em locação</span><span><i class="due-dot"></i> Devolução prevista</span></div><div id="availability-calendars" class="calendar-list"></div><div id="availability-loans" class="availability-loans"></div></div></dialog>
 {% endblock %}
