@@ -1,0 +1,54 @@
+{% extends 'base.html' %}
+{% block title %}Acervo · Livros Cruz{% endblock %}
+{% block content %}
+<header class="page-header">
+    <div><p class="eyebrow">ORGANIZAÇÃO DO ESTOQUE</p><h1>Acervo</h1><p>Encontre, organize e acompanhe cada exemplar.</p></div>
+    <button class="button primary" type="button" data-dialog-open="book-dialog">+ Cadastrar livro</button>
+</header>
+
+<section class="toolbar card">
+    <form method="get" class="filters">
+        <label class="search-field"><span>⌕</span><input name="q" value="{{ query }}" placeholder="Buscar título, autor, ISBN ou nicho"></label>
+        <select name="category" aria-label="Filtrar por categoria" onchange="this.form.submit()"><option value="">Todas as categorias</option>{% for item in categories %}<option {{ 'selected' if item.category == category }}>{{ item.category }}</option>{% endfor %}</select>
+        <button class="button ghost" type="submit">Buscar</button>
+        {% if query or category %}<a class="clear-link" href="{{ url_for('books') }}">Limpar</a>{% endif %}
+    </form>
+</section>
+
+<section class="card table-card">
+    <div class="table-wrap"><table>
+        <thead><tr><th>Livro</th><th>Categoria</th><th>Nicho</th><th>Estoque</th><th>Disponibilidade</th><th aria-label="Ações"></th></tr></thead>
+        <tbody>
+        {% for book in books %}
+            <tr>
+                <td><div class="book-ident"><span class="cover-letter" style="--cover: {{ book.niche_color or '#789983' }}">{% if book.cover_url %}<img src="{{ book.cover_url }}" alt="">{% else %}{{ book.title[0] }}{% endif %}</span><span><strong>{{ book.title }}</strong><small>{{ book.author }}{% if book.isbn %} · ISBN {{ book.isbn }}{% endif %}</small></span></div></td>
+                <td>{{ book.category }}</td>
+                <td><span class="code">{{ book.niche_code or 'A definir' }}</span></td>
+                <td><strong>{{ book.quantity_available }}</strong> de {{ book.quantity_total }}</td>
+                <td><span class="status {{ 'available' if book.availability.available else 'waiting' }}">{{ book.availability.label }}</span></td>
+                <td><button class="icon-button" type="button" title="Ajustar estoque" data-stock='{"id":{{ book.id }},"title":{{ book.title|tojson }},"total":{{ book.quantity_total }}}'>•••</button></td>
+            </tr>
+        {% else %}<tr><td colspan="6"><div class="empty">Nenhum livro encontrado com esses filtros.</div></td></tr>{% endfor %}
+        </tbody>
+    </table></div>
+</section>
+
+<dialog id="book-dialog">
+    <form method="post" action="{{ url_for('add_book') }}" class="dialog-form">
+        <button class="dialog-close" type="button" data-dialog-close aria-label="Fechar">×</button>
+        <p class="eyebrow">NOVO EXEMPLAR</p><h2>Cadastrar livro</h2><p class="form-intro">Você pode preencher manualmente ou usar a tela “Escanear livro”.</p>
+        <div class="form-grid">
+            <label>ISBN <input name="isbn" inputmode="numeric" placeholder="978..." maxlength="17"></label>
+            <label>Ano <input name="published_year" type="number" min="1400" max="2100"></label>
+            <label class="wide">Título * <input name="title" required></label>
+            <label class="wide">Autor(a) * <input name="author" required></label>
+            <label>Categoria <input name="category" value="Geral"></label>
+            <label>Nicho <select name="niche_id"><option value="">A definir</option>{% for niche in niches %}<option value="{{ niche.id }}">{{ niche.code }} — {{ niche.name }}</option>{% endfor %}</select></label>
+            <label>Quantidade <input name="quantity" type="number" min="1" value="1" required></label>
+        </div>
+        <div class="dialog-actions"><button type="button" class="button ghost" data-dialog-close>Cancelar</button><button class="button primary">Salvar livro</button></div>
+    </form>
+</dialog>
+
+<dialog id="stock-dialog"><form method="post" class="dialog-form" id="stock-form"><button class="dialog-close" type="button" data-dialog-close>×</button><p class="eyebrow">CONTROLE DE ESTOQUE</p><h2 id="stock-title">Ajustar exemplares</h2><label>Alteração <select name="delta"><option value="1">Adicionar 1 exemplar</option><option value="5">Adicionar 5 exemplares</option><option value="-1">Remover 1 exemplar</option></select></label><div class="dialog-actions"><button type="button" class="button ghost" data-dialog-close>Cancelar</button><button class="button primary">Atualizar estoque</button></div></form></dialog>
+{% endblock %}

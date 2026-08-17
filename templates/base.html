@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#315748">
+    <title>{% block title %}Livros Cruz{% endblock %}</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <script defer src="{{ url_for('static', filename='js/app.js') }}"></script>
+</head>
+<body>
+<div class="app-shell">
+    <aside class="sidebar" id="sidebar">
+        <a class="brand" href="{{ url_for('dashboard') }}" aria-label="Livros Cruz — início">
+            <span class="brand-mark">LC</span>
+            <span><strong>Livros Cruz</strong><small>Gestão de biblioteca</small></span>
+        </a>
+        <nav aria-label="Menu principal">
+            <a class="{{ 'active' if request.endpoint == 'dashboard' }}" href="{{ url_for('dashboard') }}"><i>⌂</i><span>Visão geral</span></a>
+            <a class="{{ 'active' if request.endpoint == 'books' }}" href="{{ url_for('books') }}"><i>▤</i><span>Acervo</span></a>
+            <a class="{{ 'active' if request.endpoint == 'scan' }}" href="{{ url_for('scan') }}"><i>▦</i><span>Escanear livro</span></a>
+            <a class="{{ 'active' if request.endpoint in ['loans', 'return_loan'] }}" href="{{ url_for('loans') }}"><i>↗</i><span>Empréstimos</span></a>
+            <a class="{{ 'active' if request.endpoint == 'niches' }}" href="{{ url_for('niches') }}"><i>⌗</i><span>Nichos</span></a>
+        </nav>
+        <div class="profile"><span>BC</span><div><strong>Bibliotecária</strong><small>Administração</small></div></div>
+    </aside>
+
+    <main class="main">
+        <div class="mobile-header"><button type="button" data-menu-toggle aria-label="Abrir menu">☰</button><strong>Livros Cruz</strong></div>
+        {% with messages = get_flashed_messages(with_categories=true) %}
+            {% if messages %}<div class="toasts" aria-live="polite">{% for category, message in messages %}<div class="toast {{ category }}">{{ message }}<button type="button" aria-label="Fechar">×</button></div>{% endfor %}</div>{% endif %}
+        {% endwith %}
+        {% block content %}{% endblock %}
+        <footer>Livros Cruz · Organização que aproxima pessoas e histórias · {{ current_year }}</footer>
+    </main>
+</div>
+{% block scripts %}{% endblock %}
+</body>
+</html>

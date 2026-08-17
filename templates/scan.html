@@ -1,0 +1,33 @@
+{% extends 'base.html' %}
+{% block title %}Escanear livro · Livros Cruz{% endblock %}
+{% block content %}
+<header class="page-header"><div><p class="eyebrow">CADASTRO INTELIGENTE</p><h1>Escanear livro</h1><p>Use a câmera ou digite o ISBN para reconhecer a obra.</p></div></header>
+
+<section class="scanner-layout">
+    <div class="camera-card">
+        <video id="camera" playsinline muted></video>
+        <div class="camera-placeholder" id="camera-placeholder"><span>▦</span><strong>Leitor de código de barras</strong><p>Posicione o ISBN dentro da área marcada.</p></div>
+        <div class="scan-frame" aria-hidden="true"></div>
+        <div class="camera-actions"><button class="button mustard" type="button" id="start-camera">Ativar câmera</button><button class="button light" type="button" id="stop-camera" hidden>Parar câmera</button></div>
+    </div>
+    <div class="lookup-card card">
+        <p class="eyebrow">CONSULTAR ISBN</p><h2>Identificação automática</h2><p>O sistema consulta a Open Library, sugere uma categoria e indica o nicho correspondente.</p>
+        <form id="isbn-form"><label>ISBN do livro<div class="isbn-input"><input id="isbn" inputmode="numeric" autocomplete="off" placeholder="Ex.: 9786580309313" required><button class="button primary">Identificar</button></div></label></form>
+        <div id="lookup-status" class="lookup-status" aria-live="polite"></div>
+        <form method="post" action="{{ url_for('add_book') }}" id="book-result" class="result-form" hidden>
+            <input type="hidden" name="cover_url" id="result-cover-url"><input type="hidden" name="published_year" id="result-year">
+            <div class="result-summary"><span class="result-cover" id="result-cover">LC</span><div><p class="eyebrow">LIVRO IDENTIFICADO</p><h3 id="result-title-text"></h3><p id="result-author-text"></p></div></div>
+            <div class="form-grid">
+                <label class="wide">Título <input name="title" id="result-title" required></label>
+                <label class="wide">Autor(a) <input name="author" id="result-author" required></label>
+                <label>ISBN <input name="isbn" id="result-isbn" readonly></label>
+                <label>Categoria <input name="category" id="result-category"></label>
+                <label>Nicho sugerido <select name="niche_id" id="result-niche"><option value="">A definir</option>{% for niche in niches %}<option value="{{ niche.id }}">{{ niche.code }} — {{ niche.name }}</option>{% endfor %}</select></label>
+                <label>Quantidade <input name="quantity" type="number" min="1" value="1"></label>
+            </div>
+            <button class="button primary wide-button">Confirmar e adicionar ao acervo</button>
+        </form>
+    </div>
+</section>
+<div class="hint"><span>i</span><p><strong>Dica:</strong> o código ISBN costuma ficar na contracapa, logo acima ou abaixo do código de barras. Caso a câmera não seja compatível, digite os números manualmente.</p></div>
+{% endblock %}

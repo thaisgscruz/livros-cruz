@@ -1,0 +1,9 @@
+{% extends 'base.html' %}
+{% block title %}Nichos · Livros Cruz{% endblock %}
+{% block content %}
+<header class="page-header"><div><p class="eyebrow">MAPA DO ACERVO</p><h1>Nichos</h1><p>Organize a localização física dos livros por código e categoria.</p></div><button class="button primary" data-dialog-open="niche-dialog">+ Criar nicho</button></header>
+<section class="niche-grid">
+    {% for niche in niches %}<article class="niche-card card" style="--niche-color: {{ niche.color }}"><div class="niche-top"><span>{{ niche.code }}</span><i></i></div><h2>{{ niche.name }}</h2><p>{{ niche.description or 'Sem descrição.' }}</p><div><span><strong>{{ niche.titles }}</strong> títulos</span><span><strong>{{ niche.copies }}</strong> exemplares</span></div><a href="{{ url_for('books', category=niche.name) }}">Ver livros →</a></article>{% endfor %}
+</section>
+<dialog id="niche-dialog"><form method="post" class="dialog-form"><button class="dialog-close" type="button" data-dialog-close>×</button><p class="eyebrow">NOVO ESPAÇO</p><h2>Criar nicho</h2><div class="form-grid"><label>Nome * <input name="name" required placeholder="Ex.: Biografias"></label><label>Código * <input name="code" required placeholder="Ex.: BIO-F1"></label><label class="wide">Descrição <textarea name="description" rows="3"></textarea></label><label>Cor de identificação <input name="color" type="color" value="#789983"></label></div><div class="dialog-actions"><button type="button" class="button ghost" data-dialog-close>Cancelar</button><button class="button primary">Criar nicho</button></div></form></dialog>
+{% endblock %}

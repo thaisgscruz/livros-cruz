@@ -1,0 +1,48 @@
+{% extends 'base.html' %}
+{% block title %}Visão geral · Livros Cruz{% endblock %}
+{% block content %}
+<header class="page-header">
+    <div><p class="eyebrow">PAINEL DA BIBLIOTECA</p><h1>Visão geral</h1><p>Seu acervo organizado em um só lugar.</p></div>
+    <a class="button primary" href="{{ url_for('scan') }}"><span>▦</span> Escanear livro</a>
+</header>
+
+<section class="stats-grid" aria-label="Resumo do acervo">
+    <article><span class="stat-icon sage">▤</span><div><small>Total no acervo</small><strong>{{ stats.total }}</strong><p>{{ stats.titles }} títulos cadastrados</p></div></article>
+    <article><span class="stat-icon mustard">✓</span><div><small>Disponíveis agora</small><strong>{{ stats.available }}</strong><p>Prontos para empréstimo</p></div></article>
+    <article><span class="stat-icon clay">↗</span><div><small>Emprestados</small><strong>{{ active_loans }}</strong><p>Em circulação</p></div></article>
+    <article><span class="stat-icon cream">⌗</span><div><small>Nichos ativos</small><strong>{{ niche_count }}</strong><p>Espaços identificados</p></div></article>
+</section>
+
+<section class="scan-banner">
+    <div class="book-art" aria-hidden="true"><i></i><i></i><i></i><b>▦</b></div>
+    <div><p class="eyebrow">CADASTRO INTELIGENTE</p><h2>Aponte a câmera e deixe o sistema organizar.</h2><p>Leia o código ISBN para identificar título, autoria e categoria automaticamente.</p></div>
+    <a class="button mustard" href="{{ url_for('scan') }}">Iniciar leitura <span>→</span></a>
+</section>
+
+<div class="dashboard-columns">
+    <section class="card">
+        <div class="card-heading"><div><p class="eyebrow">ESTOQUE</p><h2>Adicionados recentemente</h2></div><a href="{{ url_for('books') }}">Ver acervo →</a></div>
+        <div class="compact-list">
+            {% for book in recent_books %}
+            <a href="{{ url_for('books', q=book.title) }}" class="book-row">
+                <span class="cover-letter" style="--cover: {{ book.niche_color or '#789983' }}">{{ book.title[0] }}</span>
+                <span><strong>{{ book.title }}</strong><small>{{ book.author }}</small></span>
+                <span class="code">{{ book.niche_code or 'Sem nicho' }}</span>
+                <span class="stock"><strong>{{ book.quantity_available }}/{{ book.quantity_total }}</strong><small>disponíveis</small></span>
+            </a>
+            {% else %}<div class="empty">Nenhum livro cadastrado.</div>{% endfor %}
+        </div>
+    </section>
+    <section class="card">
+        <div class="card-heading"><div><p class="eyebrow">AGENDA</p><h2>Próximas devoluções</h2></div><a href="{{ url_for('loans') }}">Ver todos →</a></div>
+        <div class="compact-list">
+            {% for loan in due_soon %}
+            <div class="due-row">
+                <span class="date-badge"><strong>{{ loan.due_date[8:10] }}</strong><small>{{ loan.due_date[5:7] }}/{{ loan.due_date[0:4] }}</small></span>
+                <span><strong>{{ loan.title }}</strong><small>Com {{ loan.borrower_name }}</small></span>
+            </div>
+            {% else %}<div class="empty">Nenhuma devolução pendente.</div>{% endfor %}
+        </div>
+    </section>
+</div>
+{% endblock %}

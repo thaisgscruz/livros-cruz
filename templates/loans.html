@@ -1,0 +1,19 @@
+{% extends 'base.html' %}
+{% block title %}Empréstimos · Livros Cruz{% endblock %}
+{% block content %}
+<header class="page-header"><div><p class="eyebrow">CIRCULAÇÃO DO ACERVO</p><h1>Empréstimos</h1><p>Registre retiradas, prazos e devoluções.</p></div><button class="button primary" data-dialog-open="loan-dialog">+ Novo empréstimo</button></header>
+
+<section class="card table-card">
+    <div class="card-heading padded"><div><p class="eyebrow">EM ANDAMENTO</p><h2>Empréstimos ativos</h2></div><span class="count-pill">{{ active|length }} ativo{{ 's' if active|length != 1 }}</span></div>
+    <div class="table-wrap"><table><thead><tr><th>Livro</th><th>Leitor</th><th>Retirada</th><th>Devolução prevista</th><th>Situação</th><th></th></tr></thead><tbody>
+    {% for loan in active %}
+        {% set overdue = loan.due_date < today.isoformat() %}
+        <tr><td><strong>{{ loan.title }}</strong><small class="block">{{ loan.author }} · {{ loan.niche_code or 'Sem nicho' }}</small></td><td>{{ loan.borrower_name }}<small class="block">{{ loan.borrower_contact or 'Sem contato' }}</small></td><td>{{ loan.borrowed_at[8:10] }}/{{ loan.borrowed_at[5:7] }}/{{ loan.borrowed_at[0:4] }}</td><td><strong>{{ loan.due_date[8:10] }}/{{ loan.due_date[5:7] }}/{{ loan.due_date[0:4] }}</strong></td><td><span class="status {{ 'overdue' if overdue else 'waiting' }}">{{ 'Atrasado' if overdue else 'No prazo' }}</span></td><td><form method="post" action="{{ url_for('return_loan', loan_id=loan.id) }}" data-confirm="Confirmar a devolução deste livro?"><button class="button small ghost">Registrar devolução</button></form></td></tr>
+    {% else %}<tr><td colspan="6"><div class="empty">Nenhum empréstimo ativo.</div></td></tr>{% endfor %}
+    </tbody></table></div>
+</section>
+
+{% if history %}<section class="card table-card spaced"><div class="card-heading padded"><div><p class="eyebrow">HISTÓRICO</p><h2>Devolvidos recentemente</h2></div></div><div class="table-wrap"><table><thead><tr><th>Livro</th><th>Leitor</th><th>Retirado em</th><th>Devolvido em</th></tr></thead><tbody>{% for loan in history %}<tr><td><strong>{{ loan.title }}</strong></td><td>{{ loan.borrower_name }}</td><td>{{ loan.borrowed_at[8:10] }}/{{ loan.borrowed_at[5:7] }}/{{ loan.borrowed_at[0:4] }}</td><td>{{ loan.returned_at[8:10] }}/{{ loan.returned_at[5:7] }}/{{ loan.returned_at[0:4] }}</td></tr>{% endfor %}</tbody></table></div></section>{% endif %}
+
+<dialog id="loan-dialog"><form method="post" class="dialog-form"><button class="dialog-close" type="button" data-dialog-close>×</button><p class="eyebrow">NOVA RETIRADA</p><h2>Registrar empréstimo</h2><div class="form-grid"><label class="wide">Livro * <select name="book_id" required><option value="">Selecione um título</option>{% for book in available_books %}<option value="{{ book.id }}">{{ book.title }} — {{ book.quantity_available }} disponível(is)</option>{% endfor %}</select></label><label>Nome do leitor * <input name="borrower_name" required></label><label>Contato <input name="borrower_contact" placeholder="Telefone ou e-mail"></label><label>Prazo (dias) <input type="number" name="loan_days" value="14" min="1" max="90" required></label></div><div class="dialog-actions"><button type="button" class="button ghost" data-dialog-close>Cancelar</button><button class="button primary">Confirmar empréstimo</button></div></form></dialog>
+{% endblock %}
